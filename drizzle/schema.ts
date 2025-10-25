@@ -31,6 +31,7 @@ export const jobs = mysqlTable("jobs", {
   status: mysqlEnum("status", ["pending", "processing", "completed", "failed"]).default("pending").notNull(),
   errorMessage: text("errorMessage"),
   piiDetected: boolean("piiDetected").default(false).notNull(),
+  commitGraphUrl: varchar("commitGraphUrl", { length: 512 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   completedAt: timestamp("completedAt"),
@@ -47,11 +48,27 @@ export const posts = mysqlTable("posts", {
   jobId: int("jobId").notNull(),
   variant: mysqlEnum("variant", ["short", "long", "thread"]).notNull(),
   content: text("content").notNull(),
+  polishedContent: text("polishedContent"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
 export type Post = typeof posts.$inferSelect;
 export type InsertPost = typeof posts.$inferInsert;
+
+/**
+ * Generated images table
+ */
+export const images = mysqlTable("images", {
+  id: int("id").autoincrement().primaryKey(),
+  jobId: int("jobId").notNull(),
+  imageType: mysqlEnum("imageType", ["title", "technical"]).notNull(),
+  imageUrl: varchar("imageUrl", { length: 512 }).notNull(),
+  prompt: text("prompt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Image = typeof images.$inferSelect;
+export type InsertImage = typeof images.$inferInsert;
 
 /**
  * Provenance data for each job

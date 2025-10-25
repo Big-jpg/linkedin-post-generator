@@ -7,7 +7,11 @@ import {
   createProvenance,
   getJobById,
   updateJobPiiDetected,
-  updateJobStatus
+  updateJobStatus,
+  createImage,
+  updateJobCommitGraph,
+  getJobPosts,
+  updatePostPolished
 } from './db';
 import { generatePosts, POST_LONG_TEMPLATE, POST_SHORT_TEMPLATE, POST_THREAD_TEMPLATE, renderPostTemplate } from './postgen';
 import { redactSnapshot } from './redaction';
@@ -88,6 +92,58 @@ export async function processJob(jobId: number): Promise<void> {
       readmeHash: redacted.hashes.readme,
       redactionStats: JSON.stringify(redacted.stats)
     });
+
+    // Generate commit graph visualization
+    console.log(`[Job ${jobId}] Generating commit graph`);
+    try {
+      const { generateCommitGraph } = await import('./commitGraph');
+      const commitGraphUrl = await generateCommitGraph(snapshot.commits, jobId);
+      await updateJobCommitGraph(jobId, commitGraphUrl);
+    } catch (error) {
+      console.warn(`[Job ${jobId}] Failed to generate commit graph:`, error);
+    }
+
+    // Generate images
+    console.log(`[Job ${jobId}] Generating images`);
+    try {
+      const { generateTitleImage, generateTechnicalImage } = await import('./imageGen');
+      const repoName = job.repoUrl.split('/').pop() || 'repository';
+      
+      const [titleImageUrl, techImageUrl] = await Promise.all([
+        generateTitleImage(postData, repoName),
+        generateTechnicalImage(postData, postData.tech_stack)
+      ]);
+
+      await createImage({
+        jobId,
+        imageType: 'title',
+        imageUrl: titleImageUrl,
+        prompt: `Title image for ${repoName}`
+      });
+
+      await createImage({
+        jobId,
+        imageType: 'technical',
+        imageUrl: techImageUrl,
+        prompt: `Technical diagram for ${postData.tech_stack.join(', ')}`
+      });
+    } catch (error) {
+      console.warn(`[Job ${jobId}] Failed to generate images:`, error);
+    }
+
+    // Polish posts for LinkedIn
+    console.log(`[Job ${jobId}] Polishing posts for LinkedIn`);
+    try {
+      const { polishForLinkedIn } = await import('./linkedinPolish');
+      const allPosts = await getJobPosts(jobId);
+      
+      for (const post of allPosts) {
+        const polished = await polishForLinkedIn(post.content);
+        await updatePostPolished(post.id, polished);
+      }
+    } catch (error) {
+      console.warn(`[Job ${jobId}] Failed to polish posts:`, error);
+    }
 
     // Mark job as completed
     await updateJobStatus(jobId, 'completed');

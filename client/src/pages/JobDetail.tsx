@@ -3,18 +3,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { APP_LOGO, APP_TITLE } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { ArrowLeft, Copy, Download, Loader2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, Loader2, Sparkles, Image as ImageIcon } from "lucide-react";
 import { useParams, useLocation } from "wouter";
 import { toast } from "sonner";
+import { useState } from "react";
 
 export default function JobDetail() {
   const params = useParams<{ id: string }>();
   const [, navigate] = useLocation();
   const jobId = parseInt(params.id || "0");
+  const [showPolished, setShowPolished] = useState(true);
 
   const jobQuery = trpc.jobs.get.useQuery({ jobId }, { enabled: !!jobId });
   const postsQuery = trpc.jobs.posts.useQuery({ jobId }, { enabled: !!jobId });
   const provenanceQuery = trpc.jobs.provenance.useQuery({ jobId }, { enabled: !!jobId });
+  const imagesQuery = trpc.jobs.images.useQuery({ jobId }, { enabled: !!jobId });
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -61,10 +64,22 @@ export default function JobDetail() {
   const job = jobQuery.data;
   const posts = postsQuery.data || [];
   const provenance = provenanceQuery.data;
+  const images = imagesQuery.data || [];
 
   const shortPost = posts.find(p => p.variant === "short");
   const longPost = posts.find(p => p.variant === "long");
   const threadPost = posts.find(p => p.variant === "thread");
+
+  const titleImage = images.find(img => img.imageType === "title");
+  const technicalImage = images.find(img => img.imageType === "technical");
+
+  const getDisplayContent = (post: typeof shortPost) => {
+    if (!post) return "";
+    if (showPolished && post.polishedContent) {
+      return post.polishedContent;
+    }
+    return post.content;
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -117,12 +132,74 @@ export default function JobDetail() {
             </CardContent>
           </Card>
 
+          {(job.commitGraphUrl || images.length > 0) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ImageIcon className="h-5 w-5" />
+                  Generated Visuals
+                </CardTitle>
+                <CardDescription>
+                  AI-generated images and commit history visualization
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {job.commitGraphUrl && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Commit Graph</p>
+                      <img 
+                        src={job.commitGraphUrl} 
+                        alt="Commit Graph" 
+                        className="w-full rounded-lg border"
+                      />
+                    </div>
+                  )}
+                  {titleImage && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Title Image</p>
+                      <img 
+                        src={titleImage.imageUrl} 
+                        alt="Title Image" 
+                        className="w-full rounded-lg border"
+                      />
+                    </div>
+                  )}
+                  {technicalImage && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Technical Diagram</p>
+                      <img 
+                        src={technicalImage.imageUrl} 
+                        alt="Technical Diagram" 
+                        className="w-full rounded-lg border"
+                      />
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
-              <CardTitle>Generated Posts</CardTitle>
-              <CardDescription>
-                Choose the variant that best fits your needs
-              </CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Generated Posts</CardTitle>
+                  <CardDescription>
+                    Choose the variant that best fits your needs
+                  </CardDescription>
+                </div>
+                {posts.some(p => p.polishedContent) && (
+                  <Button
+                    variant={showPolished ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setShowPolished(!showPolished)}
+                  >
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    {showPolished ? "LinkedIn Polish" : "Original"}
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="short" className="w-full">
@@ -139,7 +216,7 @@ export default function JobDetail() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => copyToClipboard(shortPost.content)}
+                          onClick={() => copyToClipboard(getDisplayContent(shortPost))}
                         >
                           <Copy className="mr-2 h-4 w-4" />
                           Copy
@@ -147,14 +224,14 @@ export default function JobDetail() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => downloadPost(shortPost.content, "short")}
+                          onClick={() => downloadPost(getDisplayContent(shortPost), "short")}
                         >
                           <Download className="mr-2 h-4 w-4" />
                           Download
                         </Button>
                       </div>
-                      <div className="p-4 bg-muted rounded-lg whitespace-pre-wrap font-mono text-sm">
-                        {shortPost.content}
+                      <div className="p-4 bg-muted rounded-lg whitespace-pre-wrap text-sm">
+                        {getDisplayContent(shortPost)}
                       </div>
                     </>
                   ) : (
@@ -169,7 +246,7 @@ export default function JobDetail() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => copyToClipboard(longPost.content)}
+                          onClick={() => copyToClipboard(getDisplayContent(longPost))}
                         >
                           <Copy className="mr-2 h-4 w-4" />
                           Copy
@@ -177,14 +254,14 @@ export default function JobDetail() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => downloadPost(longPost.content, "long")}
+                          onClick={() => downloadPost(getDisplayContent(longPost), "long")}
                         >
                           <Download className="mr-2 h-4 w-4" />
                           Download
                         </Button>
                       </div>
-                      <div className="p-4 bg-muted rounded-lg whitespace-pre-wrap font-mono text-sm">
-                        {longPost.content}
+                      <div className="p-4 bg-muted rounded-lg whitespace-pre-wrap text-sm">
+                        {getDisplayContent(longPost)}
                       </div>
                     </>
                   ) : (
@@ -199,7 +276,7 @@ export default function JobDetail() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => copyToClipboard(threadPost.content)}
+                          onClick={() => copyToClipboard(getDisplayContent(threadPost))}
                         >
                           <Copy className="mr-2 h-4 w-4" />
                           Copy
@@ -207,14 +284,14 @@ export default function JobDetail() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => downloadPost(threadPost.content, "thread")}
+                          onClick={() => downloadPost(getDisplayContent(threadPost), "thread")}
                         >
                           <Download className="mr-2 h-4 w-4" />
                           Download
                         </Button>
                       </div>
-                      <div className="p-4 bg-muted rounded-lg whitespace-pre-wrap font-mono text-sm">
-                        {threadPost.content}
+                      <div className="p-4 bg-muted rounded-lg whitespace-pre-wrap text-sm">
+                        {getDisplayContent(threadPost)}
                       </div>
                     </>
                   ) : (

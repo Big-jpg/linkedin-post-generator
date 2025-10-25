@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createJob, getJobById, getJobPosts, getJobProvenance, getUserJobs } from "./db";
+import { createJob, getJobById, getJobPosts, getJobProvenance, getUserJobs, getJobImages } from "./db";
 import { processJob } from "./jobProcessor";
 
 export const appRouter = router({
@@ -92,6 +92,20 @@ export const appRouter = router({
           throw new Error('Unauthorized');
         }
         return getJobProvenance(input.jobId);
+      }),
+
+    // Get job images
+    images: protectedProcedure
+      .input(z.object({ jobId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const job = await getJobById(input.jobId);
+        if (!job) {
+          throw new Error('Job not found');
+        }
+        if (job.userId !== ctx.user.id) {
+          throw new Error('Unauthorized');
+        }
+        return getJobImages(input.jobId);
       })
   })
 });

@@ -19,3 +19,13 @@
 - [x] User authentication and authorization
 - [x] Job history and management
 
+
+
+## New Enhancement Features
+
+- [x] LinkedIn-ready formatting pass (final polish with LLM)
+- [x] Commit graph visualization from git history
+- [x] AI-generated title image for posts
+- [x] AI-generated technical diagram for posts
+- [x] Image gallery display in job detail page
+

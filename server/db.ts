@@ -1,6 +1,6 @@
 import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, jobs, posts, provenance, InsertJob, InsertPost, InsertProvenance, Job } from "../drizzle/schema";
+import { InsertUser, users, jobs, posts, provenance, images, InsertJob, InsertPost, InsertProvenance, InsertImage, Job } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -164,5 +164,34 @@ export async function getJobProvenance(jobId: number) {
 
   const result = await db.select().from(provenance).where(eq(provenance.jobId, jobId)).limit(1);
   return result.length > 0 ? result[0] : null;
+}
+
+// Image management functions
+export async function createImage(image: InsertImage) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.insert(images).values(image);
+}
+
+export async function getJobImages(jobId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(images).where(eq(images.jobId, jobId));
+}
+
+export async function updateJobCommitGraph(jobId: number, commitGraphUrl: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(jobs).set({ commitGraphUrl }).where(eq(jobs.id, jobId));
+}
+
+export async function updatePostPolished(postId: number, polishedContent: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(posts).set({ polishedContent }).where(eq(posts.id, postId));
 }
 
