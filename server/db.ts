@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, jobs, posts, provenance, InsertJob, InsertPost, InsertProvenance, Job } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,80 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// Job management functions
+export async function createJob(job: InsertJob) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(jobs).values(job);
+  return result[0].insertId;
+}
+
+export async function getJobById(jobId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getUserJobs(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(jobs).where(eq(jobs.userId, userId)).orderBy(desc(jobs.createdAt));
+}
+
+export async function updateJobStatus(jobId: number, status: Job['status'], errorMessage?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const updateData: { status: Job['status']; errorMessage?: string; completedAt?: Date } = { status };
+  if (errorMessage !== undefined) {
+    updateData.errorMessage = errorMessage;
+  }
+  if (status === 'completed' || status === 'failed') {
+    updateData.completedAt = new Date();
+  }
+
+  await db.update(jobs).set(updateData).where(eq(jobs.id, jobId));
+}
+
+export async function updateJobPiiDetected(jobId: number, piiDetected: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(jobs).set({ piiDetected }).where(eq(jobs.id, jobId));
+}
+
+// Post management functions
+export async function createPost(post: InsertPost) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.insert(posts).values(post);
+}
+
+export async function getJobPosts(jobId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(posts).where(eq(posts.jobId, jobId));
+}
+
+// Provenance management functions
+export async function createProvenance(prov: InsertProvenance) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.insert(provenance).values(prov);
+}
+
+export async function getJobProvenance(jobId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select().from(provenance).where(eq(provenance.jobId, jobId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+

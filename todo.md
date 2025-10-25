@@ -1,0 +1,21 @@
+# LinkedIn Post Generator - TODO
+
+## Core Features
+
+- [x] Database schema for repositories and generated posts
+- [x] GitHub repository cloning and snapshot functionality
+- [x] File tree extraction and commit history parsing
+- [x] README extraction from repositories
+- [x] Redaction pipeline (regex-based PII removal)
+- [x] Dictionary-based replacement system
+- [x] Semantic redaction using AI
+- [x] AI-powered post generation (short, long, thread variants)
+- [x] Provenance tracking and hash generation
+- [x] Template rendering system for posts
+- [x] Frontend UI for repository input
+- [x] Job processing and status tracking
+- [x] Download generated posts functionality
+- [x] Display generated post variants in UI
+- [x] User authentication and authorization
+- [x] Job history and management
+
