@@ -29,3 +29,13 @@
 - [x] AI-generated technical diagram for posts
 - [x] Image gallery display in job detail page
 
+
+
+## Migration to Vercel
+
+- [ ] Convert MySQL to PostgreSQL (Neon)
+- [ ] Replace custom storage with Vercel Blob
+- [ ] Create .env.example file
+- [ ] Update README with Vercel deployment instructions
+- [ ] Push to GitHub repository
+

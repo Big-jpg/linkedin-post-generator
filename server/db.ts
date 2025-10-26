@@ -1,5 +1,6 @@
 import { eq, desc } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/mysql2";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import { InsertUser, users, jobs, posts, provenance, images, InsertJob, InsertPost, InsertProvenance, InsertImage, Job } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -9,7 +10,8 @@ let _db: ReturnType<typeof drizzle> | null = null;
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      const client = postgres(process.env.DATABASE_URL);
+      _db = drizzle(client);
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
@@ -68,7 +70,8 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       updateSet.lastSignedIn = new Date();
     }
 
-    await db.insert(users).values(values).onDuplicateKeyUpdate({
+    await db.insert(users).values(values).onConflictDoUpdate({
+      target: users.openId,
       set: updateSet,
     });
   } catch (error) {
@@ -90,20 +93,20 @@ export async function getUserByOpenId(openId: string) {
 }
 
 // Job management functions
-export async function createJob(job: InsertJob) {
+export async function createJob(job: InsertJob): Promise<number> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  const result = await db.insert(jobs).values(job);
-  return result[0].insertId;
+  const result = await db.insert(jobs).values(job).returning({ id: jobs.id });
+  return result[0].id;
 }
 
-export async function getJobById(jobId: number) {
+export async function getJobById(jobId: number): Promise<Job | undefined> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
   const result = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
-  return result.length > 0 ? result[0] : null;
+  return result.length > 0 ? result[0] : undefined;
 }
 
 export async function getUserJobs(userId: number) {
@@ -113,26 +116,30 @@ export async function getUserJobs(userId: number) {
   return db.select().from(jobs).where(eq(jobs.userId, userId)).orderBy(desc(jobs.createdAt));
 }
 
-export async function updateJobStatus(jobId: number, status: Job['status'], errorMessage?: string) {
+export async function updateJobStatus(
+  jobId: number,
+  status: "pending" | "processing" | "completed" | "failed",
+  errorMessage?: string
+) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  const updateData: { status: Job['status']; errorMessage?: string; completedAt?: Date } = { status };
-  if (errorMessage !== undefined) {
-    updateData.errorMessage = errorMessage;
+  const updates: Partial<Job> = { status };
+  if (status === "completed") {
+    updates.completedAt = new Date();
   }
-  if (status === 'completed' || status === 'failed') {
-    updateData.completedAt = new Date();
+  if (errorMessage) {
+    updates.errorMessage = errorMessage;
   }
 
-  await db.update(jobs).set(updateData).where(eq(jobs.id, jobId));
+  await db.update(jobs).set(updates).where(eq(jobs.id, jobId));
 }
 
-export async function updateJobPiiDetected(jobId: number, piiDetected: boolean) {
+export async function updateJobPiiDetected(jobId: number, detected: boolean) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  await db.update(jobs).set({ piiDetected }).where(eq(jobs.id, jobId));
+  await db.update(jobs).set({ piiDetected: detected }).where(eq(jobs.id, jobId));
 }
 
 // Post management functions
@@ -150,7 +157,7 @@ export async function getJobPosts(jobId: number) {
   return db.select().from(posts).where(eq(posts.jobId, jobId));
 }
 
-// Provenance management functions
+// Provenance functions
 export async function createProvenance(prov: InsertProvenance) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");

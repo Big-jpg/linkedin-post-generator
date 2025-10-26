@@ -3,7 +3,7 @@ import { execSync } from 'child_process';
 import { writeFileSync, readFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { storagePut } from './storage';
+import { storagePut } from './vercelStorage';
 
 interface CommitInfo {
   hash: string;
